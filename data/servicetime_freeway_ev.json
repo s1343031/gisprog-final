@@ -1,0 +1,306 @@
+{
+  "UpdateTime": "2026-12-14T18:30:23+08:00",
+  "UpdateInterval": 14400,
+  "SrcUpdateTime": "2026-12-14T15:10:20+08:00",
+  "SrcUpdateInterval": -1,
+  "AuthorityCode": "NFB",
+  "ServiceTimes": [
+    {
+      "StationID": "33029464-S0327",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0325",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0306",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0305",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0329",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0333",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0331",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0322",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0304",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0326",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0332",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0330",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0303",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0328",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0324",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "33029464-S0334",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S516",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S574",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S575",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S576",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S577",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S578",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "85051710-S579",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "42861108-Sa7e32b36-8f7c-45a0-a29e-75a66b183218",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "42861108-S095e56a6-3457-4c43-bb06-716e235ff917",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "42861108-S9a24169f-6502-4a50-8b83-91d66b1987d6",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    },
+    {
+      "StationID": "42861108-S2e072e4c-bf91-4ab5-9ff9-051341a0c043",
+      "OpeningHours": [
+        {
+          "ServiceType": 1,
+          "DayType": 1,
+          "StartTime": "00:00",
+          "EndTime": "24:00"
+        }
+      ]
+    }
+  ]
+}

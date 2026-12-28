@@ -2,7 +2,6 @@
 
 ## 專案背景
 
-- 這是彰師大地理系「地理資訊系統運用程式」W12 的即時監控 App 範例，使用者是正在學習 Python 與 GIS 程式設計的大學部學生。
 - 用 [Solara](https://solara.dev/) 開發網頁 App，在 **GitHub Codespaces** 開發，部署到 Render（Docker，免費方案：0.1 CPU、512 MB 記憶體、閒置 15 分鐘休眠）。
 - 執行方式：`solara run app.py --no-open`，預設在 8765 埠。
 
