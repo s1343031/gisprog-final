@@ -5,6 +5,7 @@
 """
 
 from pathlib import Path
+from functools import lru_cache
 import html
 import json
 import math
@@ -21,6 +22,8 @@ import tdx as 資料來源
 資料資料夾 = Path(__file__).parent / "data"
 資料檔案樣式 = "EV_Freeway_*.parquet"
 站點基本資料檔 = 資料資料夾 / "station_freeway_ev.json"
+國道路線圖層檔 = 資料資料夾 / "freeway_routes.geojson"
+地圖元件版本 = Path(__file__).stat().st_mtime_ns
 
 # 臺灣通用電子地圖（內政部國土測繪中心 WMTS）
 底圖網址 = "https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}"
@@ -188,21 +191,33 @@ def 安全讀取最新快照(要求即時資料=False):
             即時資料 = 資料來源.取得高速公路充電資料()
             錯誤們 = [即時資料.get("站點錯誤"), 即時資料.get("槍況錯誤")]
             錯誤 = "；".join(訊息 for 訊息 in 錯誤們 if 訊息)
-            if 錯誤 or 即時資料.get("站點資料") is None or 即時資料.get("槍況資料") is None:
+            if (
+                即時資料.get("站點資料") is None
+                or 即時資料.get("槍況資料") is None
+                or not 即時資料.get("槍況由TDX")
+            ):
                 原因 = 錯誤 or "TDX 沒有回傳完整資料"
                 return 讀取本機快照資料(
                     f"即時 API 失敗，已改用本機快照。提醒：此為快照模式，非即時模式。原因：{原因}"
                 )
 
+            槍況原始資料 = dict(即時資料["槍況資料"])
+            槍況原始資料["抓取時間"] = 即時資料["抓取時間"]
+            目前模式 = "快照模式" if 錯誤 else "即時模式"
+            if 錯誤:
+                錯誤 = (
+                    "TDX 即時更新失敗，已改用伺服器保留的最近一次成功資料；"
+                    f"這不是目前即時狀態。原因：{錯誤}"
+                )
             return {
                 "資料": 讀取最新快照(
-                    即時資料["槍況資料"],
-                    檔名="TDX 高速公路充電槍即時 API",
+                    槍況原始資料,
+                    檔名="TDX 最近成功資料" if 錯誤 else "TDX 高速公路充電槍即時 API",
                 ),
                 "站點": 讀取站點基本資料(即時資料["站點資料"]),
-                "模式": "即時模式",
-                "站點資料時間": None,
-                "錯誤": None,
+                "模式": 目前模式,
+                "站點資料時間": 即時資料.get("站點抓取時間"),
+                "錯誤": 錯誤,
             }
 
         if 要求即時資料:
@@ -301,7 +316,7 @@ def 建立服務區距離表(站點表):
 
 @solara.component
 def 摘要卡片(標題, 數值, 說明):
-    with solara.Card(margin=0):
+    with solara.Card(margin=0, classes=["ev-metric-card"]):
         solara.Markdown(f"**{標題}**\n\n# {數值:,}\n\n{說明}")
 
 
@@ -311,7 +326,6 @@ def 充電站地圖(
     槍況表,
     資料檔名,
     設定選擇站點,
-    設定搜尋字串,
     設定選擇狀態,
     設定選擇規格,
 ):
@@ -321,7 +335,6 @@ def 充電站地圖(
         def 建立點選回呼(站點名稱):
             def 點選站點(*args, **kwargs):
                 設定選擇站點(站點名稱)
-                設定搜尋字串("")
                 設定選擇狀態("全部狀態")
                 設定選擇規格("全部規格")
 
@@ -342,7 +355,52 @@ def 充電站地圖(
             toolbar_control=False,
             search_control=False,
         )
+        m.layout.width = "85%"
+        m.layout.margin = "0"
         m.layers[0].name = "臺灣通用電子地圖"
+
+        with 國道路線圖層檔.open("r", encoding="utf-8") as 檔案:
+            國道路線圖層資料 = json.load(檔案)
+        國道路線顏色 = {
+            "國道1號": "#D55E00",
+            "國道3號": "#0072B2",
+            "國道5號": "#CC79A7",
+            "國道6號": "#E69F00",
+        }
+        國道路線圖層們 = {}
+        國道路線範圍 = {}
+        for 國道名稱, 路線顏色 in 國道路線顏色.items():
+            單一路線資料 = {
+                "type": "FeatureCollection",
+                "features": [
+                    feature
+                    for feature in 國道路線圖層資料["features"]
+                    if feature["properties"].get("路線") == 國道名稱
+                ],
+            }
+            路線圖層 = ipyleaflet.GeoJSON(
+                data=單一路線資料,
+                name=國道名稱,
+                style={"color": 路線顏色, "weight": 4, "opacity": 0.9},
+            )
+            國道路線圖層們[國道名稱] = 路線圖層
+            路線座標們 = [
+                座標
+                for feature in 單一路線資料["features"]
+                for 座標 in feature["geometry"]["coordinates"]
+            ]
+            國道路線範圍[國道名稱] = [
+                [
+                    min(座標[1] for 座標 in 路線座標們),
+                    min(座標[0] for 座標 in 路線座標們),
+                ],
+                [
+                    max(座標[1] for 座標 in 路線座標們),
+                    max(座標[0] for 座標 in 路線座標們),
+                ],
+            ]
+            m.add(路線圖層)
+        底圖圖層 = m.layers[0]
 
         方向顏色 = {
             "北上": "#0072B2",
@@ -357,6 +415,7 @@ def 充電站地圖(
             .size()
             .to_dict()
         )
+        站點標記們 = []
         for 站點 in 站點表.itertuples(index=False):
             站名 = html.escape(str(站點.站名))
             方向 = html.escape(str(站點.方向))
@@ -387,40 +446,513 @@ def 充電站地圖(
             )
             標記.on_click(建立點選回呼(str(站點.站名)))
             m.add(標記)
+            站點標記們.append((標記, str(站點.國道), str(站點.方向)))
 
-        m.add_legend(
-            title="充電站方向",
-            legend_dict={
-                "充電站(北上)": "0072B2",
-                "充電站(南下)": "009E73",
-                "充電站(東西向)": "E69F00",
-                "充電站(南北向共站)": "777777",
-            },
-            position="topright",
+        國道選擇器 = ipywidgets.Dropdown(
+            options=["全部國道", *國道路線顏色],
+            value="全部國道",
+            description="國道",
+            layout=ipywidgets.Layout(width="220px"),
         )
+        方向選擇器 = ipywidgets.Dropdown(
+            options=["全部方向", "北上", "南下", "東西向"],
+            value="全部方向",
+            description="方向",
+            layout=ipywidgets.Layout(width="220px"),
+        )
+        方向錯誤提示 = ipywidgets.HTML(value="")
+        方向錯誤提示序號 = [0]
+
+        def 更新地圖篩選(change=None):
+            選擇國道 = 國道選擇器.value
+            選擇方向 = 方向選擇器.value
+            if 選擇國道 in ["國道1號", "國道3號", "國道5號"] and 選擇方向 == "東西向":
+                方向錯誤提示序號[0] += 1
+                動畫名稱 = f"ev-direction-warning-{方向錯誤提示序號[0]}"
+                方向錯誤提示.value = (
+                    f"<style>@keyframes {動畫名稱} "
+                    "{0%, 88% {opacity: 1;} 100% {opacity: 0; visibility: hidden;}}</style>"
+                    f"<div style='background:#fff1f0;color:#a8071a;border:1px solid #ffa39e;"
+                    f"border-radius:6px;padding:10px 14px;box-shadow:0 1px 5px #888;"
+                    f"animation:{動畫名稱} 30s linear forwards;'>"
+                    f"錯誤：{選擇國道}沒有東西向充電站，請選擇其他方向。</div>"
+                )
+            else:
+                方向錯誤提示.value = ""
+            顯示路線圖層們 = [
+                路線圖層
+                for 國道名稱, 路線圖層 in 國道路線圖層們.items()
+                if 選擇國道 == "全部國道" or 國道名稱 == 選擇國道
+            ]
+            顯示站點標記們 = [
+                標記
+                for 標記, 國道名稱, 方向名稱 in 站點標記們
+                if (選擇國道 == "全部國道" or 國道名稱 == 選擇國道)
+                and (
+                    選擇方向 == "全部方向"
+                    or 方向名稱 == 選擇方向
+                    or (選擇方向 in ["北上", "南下"] and 方向名稱 == "南北向共站")
+                )
+            ]
+            # 一次以新國道的路線與服務區標記取代舊圖層，避免切換時殘留上一條國道。
+            m.layers = tuple([底圖圖層, *顯示路線圖層們, *顯示站點標記們])
+            if 選擇國道 == "全部國道":
+                m.fit_bounds(
+                    [
+                        [站點表["緯度"].min(), 站點表["經度"].min()],
+                        [站點表["緯度"].max(), 站點表["經度"].max()],
+                    ]
+                )
+            else:
+                m.fit_bounds(國道路線範圍[選擇國道])
+
+        國道選擇器.observe(更新地圖篩選, names="value")
+        方向選擇器.observe(更新地圖篩選, names="value")
+        更新地圖篩選()
+        地圖篩選控制 = ipywidgets.VBox(
+            [
+                ipywidgets.HTML("<b>地圖篩選</b>"),
+                國道選擇器,
+                方向選擇器,
+            ],
+            layout=ipywidgets.Layout(
+                width="236px",
+                padding="8px",
+                border="1px solid #aaa",
+                background_color="white",
+            ),
+        )
+        m.add_control(ipyleaflet.WidgetControl(widget=地圖篩選控制, position="topleft"))
+        m.add_control(ipyleaflet.WidgetControl(widget=方向錯誤提示, position="bottomleft"))
+
+        m.add_control(ipyleaflet.LayersControl(position="bottomright"))
         m.fit_bounds(
             [
                 [站點表["緯度"].min(), 站點表["經度"].min()],
                 [站點表["緯度"].max(), 站點表["經度"].max()],
             ]
         )
+        地圖圖例 = ipywidgets.HTML(
+            value=(
+                "<div style='width:220px;background:#fffffff5;padding:10px 12px;border-radius:9px;"
+                "box-shadow:0 2px 8px #1233;font:13px/1.65 sans-serif;color:#173451'>"
+                "<b>國道路線與方向</b><br>"
+                "<span style='color:#D55E00'>━━</span> 國道1號　"
+                "<span style='color:#0072B2'>━━</span> 國道3號<br>"
+                "<span style='color:#CC79A7'>━━</span> 國道5號　"
+                "<span style='color:#E69F00'>━━</span> 國道6號<br>"
+                "<span style='color:#0072B2'>●</span> 北上<br>"
+                "<span style='color:#009E73'>●</span> 南下<br>"
+                "<span style='color:#E69F00'>●</span> 東西向<br>"
+                "<span style='color:#777777'>●</span> 南北向共站"
+                "</div>"
+            ),
+            layout=ipywidgets.Layout(width="244px"),
+        )
+        m.add_control(ipyleaflet.WidgetControl(widget=地圖圖例, position="topright"))
         return m
 
-    m = solara.use_memo(建立地圖, dependencies=[資料檔名])
+    m = solara.use_memo(建立地圖, dependencies=[資料檔名, 地圖元件版本])
     solara.display(m)
+
+
+@lru_cache(maxsize=64)
+def 讀取分析CSV(檔名):
+    """讀取 notebook 已產生的靜態分析表，避免每次頁面更新都重讀檔案。"""
+    return pd.read_csv(資料資料夾 / 檔名, encoding="utf-8-sig")
+
+
+@lru_cache(maxsize=16)
+def 讀取分析GeoJSON(檔名):
+    """讀取 notebook 已產生的靜態空間分析結果。"""
+    with (資料資料夾 / 檔名).open("r", encoding="utf-8") as 檔案:
+        return json.load(檔案)
+
+
+def 分析國道標籤(國道):
+    return f"國道{str(國道).removeprefix('國道').removesuffix('號')}號"
+
+
+@solara.component
+def 服務區間距分析地圖():
+    def 建立地圖():
+        縣市資料 = 讀取分析GeoJSON("counties.geojson")
+        淺色底圖資料 = 讀取分析GeoJSON("light_base.json")
+        主線資料 = 讀取分析GeoJSON("mainline_counties.geojson")["features"]
+        起點首站資料 = 讀取分析GeoJSON("start_to_first.geojson")["features"]
+        候選接駁資料 = 讀取分析GeoJSON("service_area_ramps.geojson")
+        代表站表 = 讀取分析CSV("directional_sites.csv")
+
+        m = leafmap.Map(
+            center=[23.8, 121],
+            zoom=7,
+            height="560px",
+            basemap=ipyleaflet.TileLayer(
+                url=底圖網址,
+                attribution=底圖出處,
+                max_zoom=19,
+                name="臺灣通用電子地圖",
+            ),
+            draw_control=False,
+            measure_control=False,
+            toolbar_control=False,
+            search_control=False,
+        )
+        m.layout.width = "85%"
+        m.layout.margin = "0"
+        底圖圖層 = m.layers[0]
+        道路河川圖徵 = []
+        for 路段 in 淺色底圖資料["rivers"]:
+            道路河川圖徵.append(
+                {
+                    "type": "Feature",
+                    "properties": {"類型": "河川"},
+                    "geometry": {"type": "LineString", "coordinates": [[經度, 緯度] for 緯度, 經度 in 路段]},
+                }
+            )
+        道路外框圖徵 = []
+        道路內線圖徵 = []
+        for 路段 in 淺色底圖資料["roads"]:
+            幾何 = {"type": "LineString", "coordinates": [[經度, 緯度] for 緯度, 經度 in 路段]}
+            道路外框圖徵.append({"type": "Feature", "properties": {"類型": "道路外框"}, "geometry": 幾何})
+            道路內線圖徵.append({"type": "Feature", "properties": {"類型": "道路內線"}, "geometry": 幾何})
+        道路河川圖徵.extend(道路外框圖徵)
+        道路河川圖徵.extend(道路內線圖徵)
+
+        def 道路河川樣式(feature):
+            類型 = feature["properties"]["類型"]
+            if 類型 == "河川":
+                return {"color": "#87c7e2", "weight": 1.7, "opacity": 1}
+            if 類型 == "道路外框":
+                return {"color": "#cfcbc3", "weight": 2.5, "opacity": 1}
+            return {"color": "#ffffff", "weight": 1.35, "opacity": 1}
+
+        道路河川圖層 = ipyleaflet.GeoJSON(
+            data={"type": "FeatureCollection", "features": 道路河川圖徵},
+            name="主要道路與河川",
+            style_callback=道路河川樣式,
+        )
+        縣市界圖層 = ipyleaflet.GeoJSON(
+            data=縣市資料,
+            name="縣市界",
+            style={"color": "#45556b", "weight": 1, "fill": False, "fillOpacity": 0},
+        )
+        城鎮標記 = []
+        for 緯度, 經度, 城鎮名稱, _ in 淺色底圖資料["cities"]:
+            城鎮標記.append(
+                ipyleaflet.Marker(
+                    location=(緯度, 經度),
+                    icon=ipyleaflet.DivIcon(
+                        html=(
+                            "<div style='font:600 13px sans-serif;color:#526772;"
+                            "text-shadow:0 0 4px white;white-space:nowrap'>"
+                            f"{html.escape(str(城鎮名稱))}</div>"
+                        ),
+                        icon_size=(65, 20),
+                        icon_anchor=(28, 10),
+                    ),
+                    interactive=False,
+                )
+            )
+        城鎮地名圖層 = ipyleaflet.LayerGroup(layers=tuple(城鎮標記), name="城鎮地名")
+
+        間距顏色 = {"短間距": "#128448", "中間距": "#ed870c", "長間距": "#cf303d"}
+        間距路線們 = []
+        for feature in 主線資料:
+            屬性 = feature["properties"]
+            國道 = str(屬性["國道"])
+            方向 = 屬性["方向"]
+            距離 = float(屬性["主線km"])
+            popup = ipywidgets.HTML(
+                value=(
+                    f"<b>國道{國道}號 {html.escape(方向)}</b><br>"
+                    f"{html.escape(屬性['起點'])} → {html.escape(屬性['終點'])}<br>"
+                    f"主線距離：{距離:.3f} 公里（{html.escape(屬性['分級'])}）<br>"
+                    f"途經縣市：{html.escape(屬性['途經縣市'])}"
+                )
+            )
+            座標 = feature["geometry"]["coordinates"]
+            路線 = ipyleaflet.Polyline(
+                locations=[(點[1], 點[0]) for 點 in 座標],
+                color=間距顏色.get(屬性["分級"], "#555555"),
+                weight=5,
+                opacity=0.9,
+                popup=popup,
+                name=f"國道{國道}號｜{方向}｜{屬性['起點']}至{屬性['終點']}",
+            )
+            間距路線們.append((國道, 方向, 路線))
+
+        起點首站路線們 = []
+        起點標記們 = []
+        for feature in 起點首站資料:
+            屬性 = feature["properties"]
+            國道 = str(屬性["國道"])
+            方向 = 屬性["方向"]
+            popup = ipywidgets.HTML(
+                value=(
+                    f"<b>國道{國道}號 {html.escape(方向)} 起點至第一站</b><br>"
+                    f"{html.escape(屬性['起點'])} → {html.escape(屬性['終點'])}<br>"
+                    f"主線距離：{float(屬性['主線km']):.3f} 公里（{html.escape(屬性['分級'])}）<br>"
+                    f"途經縣市：{html.escape(屬性['途經縣市'])}"
+                )
+            )
+            間距色 = 間距顏色.get(屬性["分級"], "#555555")
+            if feature["geometry"]["type"] == "LineString":
+                座標 = feature["geometry"]["coordinates"]
+                路線 = ipyleaflet.Polyline(
+                    locations=[(點[1], 點[0]) for 點 in 座標],
+                    color=間距色,
+                    weight=6,
+                    opacity=0.9,
+                    dash_array="9 6",
+                    popup=popup,
+                    name=f"國道{國道}號｜{方向}｜起點至第一站",
+                )
+            else:
+                座標 = feature["geometry"]["coordinates"]
+                路線 = ipyleaflet.CircleMarker(
+                    location=(座標[1], 座標[0]),
+                    radius=6,
+                    color="#ffffff",
+                    weight=2,
+                    fill_color=間距色,
+                    fill_opacity=1,
+                    popup=popup,
+                    name=f"國道{國道}號｜{方向}｜起點與第一站重合",
+                )
+            起點首站路線們.append((國道, 方向, 路線))
+            起點標記們.append(
+                (
+                    國道,
+                    方向,
+                    ipyleaflet.Marker(
+                        location=(float(屬性["緯度"]), float(屬性["經度"])),
+                        icon=ipyleaflet.DivIcon(
+                            html=(
+                                "<div style='border:2px solid white;background:#173451;"
+                                "color:white;text-align:center;border-radius:6px;"
+                                "font:bold 14px/24px sans-serif'>起</div>"
+                            ),
+                            icon_size=(28, 28),
+                            icon_anchor=(14, 28),
+                        ),
+                        popup=ipywidgets.HTML(value=popup.value),
+                    ),
+                )
+            )
+
+        代表站標記們 = []
+        for 站點 in 代表站表.to_dict("records"):
+            國道 = str(站點["國道"])
+            方向 = str(站點["方向"])
+            站名 = html.escape(str(站點["服務區"]))
+            popup = ipywidgets.HTML(
+                value=(
+                    f"<b>{站名}</b><br>國道{國道}號・{html.escape(方向)}<br>"
+                    f"官方里程：{float(站點['里程km']):.3f} 公里<br>"
+                    f"代表充電站：{html.escape(str(站點['代表站ID']))}"
+                )
+            )
+            標記 = ipyleaflet.CircleMarker(
+                location=(float(站點["緯度"]), float(站點["經度"])),
+                radius=6,
+                color="#ffffff",
+                weight=2,
+                fill_color="#173451",
+                fill_opacity=1,
+                popup=popup,
+            )
+            代表站標記們.append((國道, 方向, 標記))
+
+        接駁圖層 = ipyleaflet.GeoJSON(
+            data=候選接駁資料,
+            name="候選服務區接駁道路",
+            style={"color": "#d58a23", "weight": 2, "opacity": 0.65},
+        )
+        國道選擇器 = ipywidgets.Dropdown(
+            options=["全部國道", "國道1號", "國道3號", "國道5號"],
+            value="全部國道",
+            description="國道",
+            layout=ipywidgets.Layout(width="230px"),
+        )
+        方向選擇器 = ipywidgets.Dropdown(
+            options=["全部方向", "南下", "北上"],
+            value="全部方向",
+            description="方向",
+            layout=ipywidgets.Layout(width="230px"),
+        )
+        顯示接駁選項 = ipywidgets.Checkbox(value=False, description="顯示候選接駁道路")
+        顯示城鎮選項 = ipywidgets.Checkbox(value=False, description="顯示城鎮地名")
+        顯示縣市界選項 = ipywidgets.Checkbox(value=False, description="顯示縣市界")
+        分析地圖狀態 = ipywidgets.HTML(value="")
+
+        def 更新分析地圖(change=None):
+            國道值 = 國道選擇器.value
+            方向值 = 方向選擇器.value
+            路線圖層們 = [
+                路線
+                for 國道, 方向, 路線 in 間距路線們
+                if (國道值 == "全部國道" or 分析國道標籤(國道) == 國道值)
+                and (方向值 == "全部方向" or 方向 == 方向值)
+            ]
+            起點圖層們 = [
+                路線
+                for 國道, 方向, 路線 in 起點首站路線們
+                if (國道值 == "全部國道" or 分析國道標籤(國道) == 國道值)
+                and (方向值 == "全部方向" or 方向 == 方向值)
+            ]
+            站點圖層們 = [
+                標記
+                for 國道, 方向, 標記 in 代表站標記們
+                if (國道值 == "全部國道" or 分析國道標籤(國道) == 國道值)
+                and (方向值 == "全部方向" or 方向 == 方向值)
+            ]
+            起點標記圖層們 = [
+                標記
+                for 國道, 方向, 標記 in 起點標記們
+                if (國道值 == "全部國道" or 分析國道標籤(國道) == 國道值)
+                and (方向值 == "全部方向" or 方向 == 方向值)
+            ]
+            m.layers = tuple(
+                [底圖圖層, 道路河川圖層]
+                + ([縣市界圖層] if 顯示縣市界選項.value else [])
+                + [*路線圖層們, *起點圖層們, *起點標記圖層們, *站點圖層們]
+                + ([城鎮地名圖層] if 顯示城鎮選項.value else [])
+                + ([接駁圖層] if 顯示接駁選項.value else [])
+            )
+            可見座標 = [
+                座標
+                for 圖層 in [*路線圖層們, *起點圖層們]
+                for 座標 in getattr(圖層, "locations", [圖層.location] if hasattr(圖層, "location") else [])
+            ]
+            if 可見座標 and (國道值 != "全部國道" or 方向值 != "全部方向"):
+                m.fit_bounds(
+                    [
+                        [min(點[0] for 點 in 可見座標), min(點[1] for 點 in 可見座標)],
+                        [max(點[0] for 點 in 可見座標), max(點[1] for 點 in 可見座標)],
+                    ]
+                )
+            else:
+                m.fit_bounds([[22.33, 120.05], [25.26, 122]])
+            分析地圖狀態.value = (
+                f"目前顯示 {len(路線圖層們)} 段服務區間／起點路線、{len(站點圖層們)} 個代表站點。"
+            )
+
+        for 控制 in (
+            國道選擇器,
+            方向選擇器,
+            顯示接駁選項,
+            顯示城鎮選項,
+            顯示縣市界選項,
+        ):
+            控制.observe(更新分析地圖, names="value")
+        更新分析地圖()
+        間距圖例 = ipywidgets.HTML(
+            value=(
+                "<div style='background:#fffffff5;padding:8px 10px;border-radius:9px;"
+                "box-shadow:0 2px 8px #1233;font:12px/1.45 sans-serif;color:#173451;max-width:230px'>"
+                "<b>國道充電站｜主線間距</b><br>"
+                "<span style='color:#128448'>━━</span> 短間距（小於 40 公里）<br>"
+                "<span style='color:#ed870c'>━━</span> 中間距（40 至未滿 60 公里）<br>"
+                "<span style='color:#cf303d'>━━</span> 長間距（60 公里以上）<br>"
+                "彩色實線代表相鄰服務區的主線距離<br>"
+                "<span style='color:#173451'>起 ┄</span> 國道起點至第一座服務區<br>"
+                "<span style='color:#173451'>●</span> 服務區代表點<br>"
+                "<small style='font-size:10px'>勾選左上方選項可切換城鎮地名、縣市界與候選接駁道路；點選路段可查看途經縣市。</small>"
+                "</div>"
+            ),
+            layout=ipywidgets.Layout(width="245px"),
+        )
+        控制面板 = ipywidgets.VBox(
+            [
+                ipywidgets.HTML("<b>距離間距分析篩選</b>"),
+                國道選擇器,
+                方向選擇器,
+                顯示城鎮選項,
+                顯示縣市界選項,
+                顯示接駁選項,
+            ],
+            layout=ipywidgets.Layout(
+                width="250px",
+                padding="8px",
+                border="1px solid #aaa",
+                background_color="white",
+            ),
+        )
+        m.add_control(ipyleaflet.WidgetControl(widget=控制面板, position="topleft"))
+        m.add_control(ipyleaflet.WidgetControl(widget=分析地圖狀態, position="bottomleft"))
+        m.add_control(ipyleaflet.WidgetControl(widget=間距圖例, position="bottomright"))
+        m.add_control(ipyleaflet.LayersControl(position="topright"))
+        m.fit_bounds([[22.33, 120.05], [25.26, 122]])
+        return m
+
+    m = solara.use_memo(建立地圖, dependencies=[地圖元件版本])
+    solara.display(m)
+
+
+@solara.component
+def 距離間距分析頁面():
+    with solara.Card(
+        title="服務區間距地圖",
+        margin=0,
+        classes=["ev-section-card"],
+    ):
+        服務區間距分析地圖()
 
 
 @solara.component
 def Page():
     solara.Title("高速公路電動車充電資訊")
+    solara.Style(
+        """
+        .v-application, .v-main { background: #f3f6fa !important; color: #173451; }
+        .ev-hero {
+            box-sizing: border-box; padding: 24px 28px; margin: 8px 0 18px;
+            border-radius: 18px; color: #fff;
+            background: linear-gradient(120deg, #12344f 0%, #176b72 100%);
+            box-shadow: 0 8px 24px rgba(23, 52, 81, .14);
+        }
+        .ev-hero h1 { margin: 0 0 6px; font-size: clamp(25px, 3vw, 34px); font-weight: 750; }
+        .ev-hero p { margin: 0; color: #d9f2ef; font-size: 15px; }
+        .v-card.ev-metric-card, .v-card.ev-section-card {
+            border: 1px solid #e1e8ef !important; border-radius: 14px !important;
+            box-shadow: 0 3px 12px rgba(23, 52, 81, .055) !important;
+        }
+        .v-card.ev-metric-card {
+            border-top: 3px solid #16877e !important; min-height: 142px;
+            height: 100%; box-sizing: border-box;
+        }
+        .ev-metric-card h1 {
+            color: #173451; font-size: 30px !important; line-height: 1.2 !important;
+            min-height: 36px; margin: 8px 0;
+        }
+        .ev-metric-card p { color: #64748b; }
+        .ev-section-card { margin: 14px 0 !important; }
+        .ev-section-card .v-card-title { color: #173451; font-weight: 700; }
+        .v-btn { border-radius: 9px !important; text-transform: none !important; }
+        .v-field { border-radius: 9px !important; }
+        .leaflet-container { border-radius: 12px; }
+        .leaflet-control-layers, .leaflet-control, .leaflet-popup-content-wrapper {
+            border-radius: 9px !important;
+        }
+        """
+    )
     定時檢查結果 = use_定時檢查()
     初始模式 = "即時模式" if 資料來源.即時模式 else "快照模式"
     資料模式, 設定資料模式 = solara.use_state(初始模式)
     重新讀取次數, 設定重新讀取次數 = solara.use_state(0)
-    搜尋字串, 設定搜尋字串 = solara.use_state("")
+    顯示重新讀取提示, 設定顯示重新讀取提示 = solara.use_state(False)
     選擇站點, 設定選擇站點 = solara.use_state("全部站點")
     選擇狀態, 設定選擇狀態 = solara.use_state("全部狀態")
     選擇規格, 設定選擇規格 = solara.use_state("全部規格")
+    排序方式, 設定排序方式 = solara.use_state("設備編號")
+
+    def 清除篩選條件():
+        設定選擇站點("全部站點")
+        設定選擇狀態("全部狀態")
+        設定選擇規格("全部規格")
+        設定排序方式("設備編號")
+        設定顯示重新讀取提示(False)
 
     讀取結果 = solara.use_memo(
         lambda: 安全讀取最新快照(資料模式 == "即時模式"),
@@ -440,18 +972,24 @@ def Page():
     站點數 = int(表["StationID"].nunique())
     樁數 = int(表["ChargingPointID"].nunique())
 
-    solara.Markdown("# 高速公路充電站資訊")
+    solara.HTML(
+        tag="header",
+        classes=["ev-hero"],
+        unsafe_innerHTML=(
+            "<h1>高速公路電動車充電資訊</h1>"
+            "<p>查看服務區充電站位置、充電槍狀態與服務區間距</p>"
+        ),
+    )
     solara.Select(
         label="資料模式",
         value=資料模式,
         values=["即時模式", "快照模式"],
         on_value=設定資料模式,
     )
-    if 讀取結果["模式"] == "快照模式":
-        solara.Warning("提醒：此為快照模式，非即時模式。")
-    with solara.Card(margin=0):
+    with solara.Card(title="資料狀態", margin=0, classes=["ev-section-card"]):
         if 讀取結果["模式"] == "快照模式":
             solara.Markdown(
+                "**資料模式：📦 快照模式｜非即時資料**\n\n"
                 f"### 快照資料時間\n\n"
                 f"# {顯示時間(資料['抓取時間'])}\n\n"
                 f"充電槍即時資料內容最後更新時間：{顯示時間(資料['資料時間'])}。"
@@ -460,6 +998,7 @@ def Page():
             )
         else:
             solara.Markdown(
+                "**資料模式：🟢 即時模式**\n\n"
                 f"### 本頁資料取得時間\n\n"
                 f"# {顯示時間(資料['抓取時間'])}\n\n"
                 f"以上時間為這份資料被擷取的時間（臺灣時間）。"
@@ -468,55 +1007,84 @@ def Page():
     if 讀取結果["錯誤"]:
         solara.Warning(讀取結果["錯誤"])
 
-    with solara.ColumnsResponsive(5, medium=3):
+    with solara.ColumnsResponsive(3, medium=3, small=1):
         摘要卡片("充電站", 站點數, "依站點 ID 計算")
         摘要卡片("充電樁", 樁數, "依充電樁 ID 計算")
         摘要卡片("充電槍", len(表), "快照中的槍數")
-        摘要卡片("可使用", 可用數, "目前可提供充電")
+    with solara.ColumnsResponsive(3, medium=3, small=1):
+        摘要卡片("可使用充電槍", 可用數, "目前回報可使用")
         摘要卡片("使用中／佔用", 使用中數, "目前無法提供使用")
-    solara.Markdown(f"故障槍數：**{故障數:,}**　·　狀態不明：**{int((表['狀態'] == '其他／未知').sum()):,}**")
-
-    solara.Markdown("## 服務區地圖")
-    solara.Markdown("###點選地圖上的圓點，可查看站點資訊，並顯示該站所有狀態的充電槍。")
-    充電站地圖(
-        站點表,
-        表,
-        資料["檔名"],
-        設定選擇站點,
-        設定搜尋字串,
-        設定選擇狀態,
-        設定選擇規格,
+    solara.Markdown(
+        f"🟢 **可使用 {可用數:,}**　　🔵 **使用中／佔用 {使用中數:,}**　　"
+        f"🔴 **故障 {故障數:,}**　　⚪ **其他／未知 {int((表['狀態'] == '其他／未知').sum()):,}**"
     )
 
-    站點選項 = sorted(站點表["站名"].dropna().astype(str).unique().tolist())
-    with solara.Row():
-        solara.Select(
-            label="站點",
-            value=選擇站點,
-            values=["全部站點", *站點選項],
-            on_value=設定選擇站點,
+    with solara.Card(
+        title="服務區地圖",
+        subtitle="① 選國道與方向　② 點選站點　③ 查看站點資訊與充電槍狀態",
+        margin=0,
+        classes=["ev-section-card"],
+    ):
+        solara.Markdown(
+            "國道路線圖資：[內政部國土測繪中心「國道及省道道路中線」](https://data.gov.tw/dataset/73232)，"
+            "篩選國道主線並標示國1、國3、國5、國6。\n\n圖資版本：2026-11-10；"
+            "授權：政府資料開放授權條款第1版。"
         )
-        solara.Select(
-            label="槍狀態",
-            value=選擇狀態,
-            values=["全部狀態", *狀態順序],
-            on_value=設定選擇狀態,
-        )
-        規格選項 = sorted(表["充電規格"].dropna().unique().tolist())
-        solara.Select(
-            label="充電規格",
-            value=選擇規格,
-            values=["全部規格", *規格選項],
-            on_value=設定選擇規格,
-        )
-        solara.Button("重新讀取資料", on_click=lambda: 設定重新讀取次數(重新讀取次數 + 1))
-        solara.InputText(
-            label="搜尋站點／充電樁／充電槍 ID",
-            value=搜尋字串,
-            on_value=設定搜尋字串,
+        充電站地圖(
+            站點表,
+            表,
+            資料["檔名"],
+            設定選擇站點,
+            設定選擇狀態,
+            設定選擇規格,
         )
 
-    solara.Markdown("## 基本資訊")
+    站點選項 = sorted(站點表["站名"].dropna().astype(str).unique().tolist())
+    with solara.Card(title="充電槍查詢與篩選", margin=0, classes=["ev-section-card"]):
+        with solara.ColumnsResponsive(4, medium=2, small=1):
+            solara.Select(
+                label="站點",
+                value=選擇站點,
+                values=["全部站點", *站點選項],
+                on_value=設定選擇站點,
+            )
+            solara.Select(
+                label="槍狀態",
+                value=選擇狀態,
+                values=["全部狀態", *狀態順序],
+                on_value=設定選擇狀態,
+            )
+            規格選項 = sorted(表["充電規格"].dropna().unique().tolist())
+            solara.Select(
+                label="充電規格",
+                value=選擇規格,
+                values=["全部規格", *規格選項],
+                on_value=設定選擇規格,
+            )
+            solara.Select(
+                label="排序",
+                value=排序方式,
+                values=["設備編號", "更新時間：新到舊", "更新時間：舊到新"],
+                on_value=設定排序方式,
+            )
+        with solara.Row():
+            solara.Button(
+                "重新讀取資料",
+                on_click=lambda: (
+                    設定重新讀取次數(重新讀取次數 + 1),
+                    設定顯示重新讀取提示(True),
+                ),
+            )
+            solara.Button("清除篩選", on_click=清除篩選條件)
+
+        solara.Markdown(
+            f"**目前條件：** 站點「{選擇站點}」　·　狀態「{選擇狀態}」　·　"
+            f"規格「{選擇規格}」　·　排序「{排序方式}」"
+        )
+
+    if 顯示重新讀取提示:
+        solara.Info("已重新載入目前資料；即時模式依全站共用快取週期更新。")
+
     if 選擇站點 == "全部站點":
         solara.Info("請從地圖點選充電站，或使用上方站點選單選擇站點。")
     else:
@@ -525,7 +1093,7 @@ def Page():
             solara.Warning("找不到所選站點的基本資料。")
         else:
             站點資料 = 站點基本資訊.iloc[0]
-            with solara.Card(margin=0):
+            with solara.Card(title="站點基本資訊", margin=0, classes=["ev-section-card"]):
                 solara.Markdown(
                     f"**充電站：** {站點資料['站名']}\n\n"
                     f"**地址：** {站點資料['地址']}\n\n"
@@ -537,51 +1105,57 @@ def Page():
     if 選擇站點 != "全部站點":
         選擇站點ID = 站點表.loc[站點表["站名"] == 選擇站點, "StationID"].astype(str)
         篩選表 = 篩選表[篩選表["StationID"].astype(str).isin(選擇站點ID)]
-    if 搜尋字串.strip():
-        關鍵字 = 搜尋字串.strip().casefold()
-        符合 = pd.Series(False, index=篩選表.index)
-        for 欄位 in ["StationID", "ChargingPointID", "ConnectorID"]:
-            符合 |= 篩選表[欄位].fillna("").astype(str).str.casefold().str.contains(關鍵字, regex=False)
-        篩選表 = 篩選表[符合]
     if 選擇狀態 != "全部狀態":
         篩選表 = 篩選表[篩選表["狀態"] == 選擇狀態]
     if 選擇規格 != "全部規格":
         篩選表 = 篩選表[篩選表["充電規格"] == 選擇規格]
-    solara.Markdown(f"## 充電槍　（符合 {len(篩選表):,} 把）")
-    if 篩選表.empty:
-        solara.Warning("找不到符合條件的充電槍，請調整搜尋文字或篩選條件。")
-    else:
-        顯示表 = 篩選表[
-            [
-                "StationID",
-                "ChargingPointID",
-                "ConnectorID",
-                "狀態",
-                "充電規格",
-                "最後更新",
-            ]
-        ].rename(
-            columns={
-                "StationID": "充電站 ID",
-                "ChargingPointID": "充電樁 ID",
-                "ConnectorID": "充電槍 ID",
-                "最後更新": "槍況更新時間",
+    with solara.Card(
+        title=f"充電槍｜符合 {len(篩選表):,} 把",
+        margin=0,
+        classes=["ev-section-card"],
+    ):
+        if 篩選表.empty:
+            solara.Warning("找不到符合條件的充電槍，請調整搜尋文字或篩選條件。")
+        else:
+            顯示表 = 篩選表[
+                [
+                    "StationID",
+                    "ChargingPointID",
+                    "ConnectorID",
+                    "狀態",
+                    "充電規格",
+                    "最後更新",
+                ]
+            ].rename(
+                columns={
+                    "StationID": "充電站 ID",
+                    "ChargingPointID": "充電樁 ID",
+                    "ConnectorID": "充電槍 ID",
+                    "最後更新": "槍況更新時間",
+                }
+            )
+            狀態標示 = {
+                "可使用": "🟢 可使用",
+                "使用中／佔用": "🔵 使用中／佔用",
+                "故障": "🔴 故障",
+                "其他／未知": "⚪ 其他／未知",
             }
+            顯示表["狀態"] = 顯示表["狀態"].map(狀態標示).fillna("⚪ 其他／未知")
+            顯示表["槍況更新時間"] = 顯示表["槍況更新時間"].map(顯示時間)
+            顯示表 = 顯示表.sort_values(["充電站 ID", "充電樁 ID", "充電槍 ID"])
+            solara.DataFrame(顯示表.reset_index(drop=True), items_per_page=20)
+
+    距離間距分析頁面()
+    with solara.Card(title="資料來源與使用說明", margin=0, classes=["ev-section-card"]):
+        solara.Markdown(
+            "**資料來源：**[TDX 運輸資料流通服務](https://tdx.transportdata.tw/) 的高速公路充電槍即時狀態與充電站基本資料；"
+            "國道路線圖資來源與授權請參閱服務區地圖上方說明。"
         )
-        顯示表["槍況更新時間"] = 顯示表["槍況更新時間"].map(顯示時間)
-        顯示表 = 顯示表.sort_values(["充電站 ID", "充電樁 ID", "充電槍 ID"])
-        solara.DataFrame(顯示表.reset_index(drop=True), items_per_page=20)
-
-    solara.Markdown(
-        "資料來源：TDX 運輸資料流通服務 － 高速公路充電槍即時狀態與充電站基本資料。"
-        ""
-        "「可使用」僅表示槍況回報可用，實際能否停車仍以現場與業者資訊為準。"
-    )
-
-    solara.Markdown("## 同國道、同方向服務區距離")
-    solara.Markdown("下表依行進方向列出相鄰服務區的座標直線距離；這不是沿國道行駛里程。")
-    距離表 = 建立服務區距離表(站點表)
-    if 距離表.empty:
-        solara.Warning("目前沒有可計算的同國道、同方向服務區配對。")
-    else:
-        solara.DataFrame(距離表, items_per_page=20)
+        solara.Markdown(
+            "**資料判讀：**「可使用」代表資料來源回報該槍可用，實際供電、停車與營運狀況請以現場及業者公告為準。"
+            "快照模式顯示的是快照擷取時的資料，不能視為即時狀態；即時 API 失敗時，頁面會明確提示並改顯示快照資料。"
+        )
+        solara.Markdown(
+            "**使用限制：**即時資料依 TDX 更新頻率與服務狀況提供；若連線或 API 更新失敗，系統會顯示最近一次成功資料或本機快照，並標示資料時間，不能視為目前即時狀態。"
+            "服務區間距地圖的主線距離與分級供空間比較參考，不代表實際行車里程、路況或行車時間。"
+        )

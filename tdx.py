@@ -28,9 +28,12 @@ API_BASE = "https://tdx.transportdata.tw/api/basic/v2/Bike"
 高速公路EV_API_BASE = "https://tdx.transportdata.tw/api/basic"
 快照資料夾 = Path(__file__).parent / "data" / "snapshot"
 資料資料夾 = Path(__file__).parent / "data"
-高速公路EV暫存檔 = Path(tempfile.gettempdir()) / (
-    "tdx-freeway-ev-" + hashlib.sha256(str(Path(__file__).resolve().parent).encode()).hexdigest()[:16] + ".json"
-)
+高速公路EV暫存檔名 = "tdx-freeway-ev-" + hashlib.sha256(
+    str(Path(__file__).resolve().parent).encode()
+).hexdigest()[:16] + ".json"
+使用者快取目錄 = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+高速公路EV暫存檔 = 使用者快取目錄 / "gisprog-final" / 高速公路EV暫存檔名
+舊高速公路EV暫存檔 = Path(tempfile.gettempdir()) / 高速公路EV暫存檔名
 
 即時模式 = os.environ.get("TDX_MODE", "").strip().lower() == "live"
 快取分鐘 = 10  # 即時資料 10 分鐘內抓過就不再呼叫（TDX 每 1 分鐘更新一次，10 分鐘是額度與即時性的取捨）
@@ -154,8 +157,13 @@ def _讀本機槍況資料():
 
 def _讀取高速公路EV暫存(快取):
     """載入先前成功的 TDX 快照，讓短暫重載不會清空 TTL。"""
+    使用舊暫存檔 = False
     try:
-        with 高速公路EV暫存檔.open("r", encoding="utf-8") as 檔案:
+        暫存檔 = 高速公路EV暫存檔
+        if not 暫存檔.exists() and 舊高速公路EV暫存檔.exists():
+            暫存檔 = 舊高速公路EV暫存檔
+            使用舊暫存檔 = True
+        with 暫存檔.open("r", encoding="utf-8") as 檔案:
             暫存 = json.load(檔案)
         for 名稱 in ["站點", "槍況"]:
             if 暫存.get(名稱) is None:
@@ -166,9 +174,10 @@ def _讀取高速公路EV暫存(快取):
             快取[f"{名稱}錯誤"] = 暫存.get(f"{名稱}錯誤")
             快取[f"{名稱}由TDX"] = True
     except FileNotFoundError:
-        return
+        return False
     except Exception as e:
         print("讀取高速公路 TDX 快取檔失敗：", repr(e), flush=True)
+    return 使用舊暫存檔
 
 
 def _寫入高速公路EV暫存(快取):
@@ -186,6 +195,7 @@ def _寫入高速公路EV暫存(快取):
 
     暫存檔路徑 = None
     try:
+        高速公路EV暫存檔.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=高速公路EV暫存檔.parent, delete=False
         ) as 檔案:
@@ -259,13 +269,14 @@ def 取得高速公路充電資料():
         return None
     with _鎖:
         現在 = datetime.now(TW)
+        使用舊暫存檔 = False
         if not _高速公路EV快取:
-            _讀取高速公路EV暫存(_高速公路EV快取)
+            使用舊暫存檔 = _讀取高速公路EV暫存(_高速公路EV快取)
         站點到期 = 現在 >= _高速公路EV快取.get("站點下次更新", 現在)
         槍況到期 = 現在 >= _高速公路EV快取.get("槍況下次更新", 現在)
         _更新高速公路站點(_高速公路EV快取, 現在)
         _更新高速公路槍況(_高速公路EV快取, 現在)
-        if 站點到期 or 槍況到期:
+        if 站點到期 or 槍況到期 or 使用舊暫存檔:
             _寫入高速公路EV暫存(_高速公路EV快取)
         return {
             "站點資料": _高速公路EV快取.get("站點"),
@@ -274,6 +285,8 @@ def 取得高速公路充電資料():
             "抓取時間": _高速公路EV快取.get("槍況抓取時間"),
             "站點錯誤": _高速公路EV快取.get("站點錯誤"),
             "槍況錯誤": _高速公路EV快取.get("槍況錯誤"),
+            "站點由TDX": _高速公路EV快取.get("站點由TDX", False),
+            "槍況由TDX": _高速公路EV快取.get("槍況由TDX", False),
         }
 
 
