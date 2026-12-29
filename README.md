@@ -32,46 +32,15 @@
 
 
 
-## 資料
+示時，按 **Open in Browser**；或到「連接埠」分頁，開啟 8765 埠。
 
-| 項目 | 內容 |
-|---|---|
-| 來源 | TDX運輸資料流動服務 |
-| 網址 | `https://tdx.transportdata.tw/api-service/swagger/basic/b378d320-04a9-4fba-80b8-0df1b96dd5e8?op=get%3A%2Fv1%2FEV%2FConnectorLiveStatus%2FFreeway%2FServiceArea#/FreewayEVCharging/ParkingEV_API_NFB_ConnectorLiveStatus` |
-| 授權 | 政府資料開放授權條款－第 1 版（使用時須註明來源） |
-| 資料時間 | 20261214_1410 |
-
-
-
-## 在 Codespaces 執行
-
-1. 在 repo 頁面按 **Code → Codespaces → Create codespace on main**。
-2. 等環境建好（第一次約 2–3 分鐘，會自動安裝 `requirements.txt` 的套件）。
-3. 在終端機輸入：
-
-   ```bash
-   solara run app.py
-   ```
-
-4. 右下角出現提示時，按 **Open in Browser**；或到「連接埠」分頁，開啟 8765 埠。
-
-## 修改之後
-
-```bash
-git status          # 哪些檔案被改了？
-git diff            # 改了哪幾行？
-git add app.py      # 只加入你確認過的檔案
-git commit -m "說明你改了什麼"
-git push
+=
 ```
 
-**agent 改完之後，一定先看 `git diff` 再 commit。**
 
 ## 授權
 
 - **程式碼**（`app.py`、`Dockerfile` 等）：MIT License，見 [`LICENSE`](LICENSE)。可以自由使用、修改、公開，請保留 `LICENSE` 檔。
 - **資料**（`data/youbike_sample.csv`）：取自臺北市資料大平臺，依政府資料開放授權條款－第 1 版使用，不適用 MIT。換成自己的資料後，請在上方「資料」表格寫明來源與授權。
 
-#每月點數估算
-1.假設每天有30位使用者，每人一天使用10分鐘，RENDER可能被喚醒20次(300分鐘，15分鐘休眠)。
-2.即時資料預計10分鐘更新一次，在快取時間的有效範圍內，不同使用者會使用同一份資料。站點資料每天更新一次。假設每位使用者的使用時間都不相同，所以即時資料的呼叫次數也會達我預設的最大值，共計一天5小時、呼叫30次，一天的總資料量為0.55MB。
+
