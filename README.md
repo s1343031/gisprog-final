@@ -1,14 +1,5 @@
 
----
-title: 臺灣高速公路服務區電動車充電設施之空間分佈與服務可及性分析
-emoji: 
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 8765
-pinned: false
-license: mit
----
+
 ## App 用途
 
 讓使用者可以透過這個網頁選擇想查詢的高速公路服務區之充電站狀態，可即時查詢到不同服務區各時段的充電槍使用狀態和可使用槍數。
