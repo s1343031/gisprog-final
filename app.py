@@ -212,7 +212,7 @@ def 安全讀取最新快照(要求即時資料=False):
             return {
                 "資料": 讀取最新快照(
                     槍況原始資料,
-                    檔名="TDX 最近成功資料" if 錯誤 else "TDX 高速公路充電槍即時 API",
+                    檔名="最近一次抓取資料" if 錯誤 else "TDX 高速公路充電槍即時 API",
                 ),
                 "站點": 讀取站點基本資料(即時資料["站點資料"]),
                 "模式": 目前模式,
@@ -231,7 +231,7 @@ def 安全讀取最新快照(要求即時資料=False):
             return {
                 "資料": 讀取最新快照(
                     槍況原始資料,
-                    檔名="TDX 最近成功資料",
+                    檔名="最近一次抓取資料",
                 ),
                 "站點": 讀取站點基本資料(最近成功資料["站點資料"]),
                 "模式": "快照模式",
@@ -329,8 +329,11 @@ def 建立服務區距離表(站點表):
 
 
 @solara.component
-def 摘要卡片(標題, 數值, 說明):
-    with solara.Card(margin=0, classes=["ev-metric-card"]):
+def 摘要卡片(標題, 數值, 說明, 狀態樣式=None):
+    卡片樣式 = ["ev-metric-card"]
+    if 狀態樣式:
+        卡片樣式.append(f"ev-metric-{狀態樣式}")
+    with solara.Card(margin=0, classes=卡片樣式):
         solara.Markdown(f"**{標題}**\n\n# {數值:,}\n\n{說明}")
 
 
@@ -369,7 +372,7 @@ def 充電站地圖(
             toolbar_control=False,
             search_control=False,
         )
-        m.layout.width = "85%"
+        m.layout.width = "100%"
         m.layout.margin = "0"
         m.layers[0].name = "臺灣通用電子地圖"
 
@@ -525,14 +528,14 @@ def 充電站地圖(
         更新地圖篩選()
         地圖篩選控制 = ipywidgets.VBox(
             [
-                ipywidgets.HTML("<b>地圖篩選</b>"),
+                ipywidgets.HTML("<div style='font-weight:700;color:#173451;margin:0 0 4px'>篩選地圖</div>"),
                 國道選擇器,
                 方向選擇器,
             ],
             layout=ipywidgets.Layout(
-                width="236px",
-                padding="8px",
-                border="1px solid #aaa",
+                width="252px",
+                padding="10px",
+                border="1px solid #d7e1ea",
                 background_color="white",
             ),
         )
@@ -548,8 +551,8 @@ def 充電站地圖(
         )
         地圖圖例 = ipywidgets.HTML(
             value=(
-                "<div style='width:220px;background:#fffffff5;padding:10px 12px;border-radius:9px;"
-                "box-shadow:0 2px 8px #1233;font:13px/1.65 sans-serif;color:#173451'>"
+                "<div style='width:220px;background:#fffffff5;padding:11px 13px;border-radius:10px;"
+                "box-shadow:0 3px 12px #12331a;font:13px/1.8 sans-serif;color:#173451;border:1px solid #d7e1ea'>"
                 "<b>國道路線與方向</b><br>"
                 "<span style='color:#D55E00'>━━</span> 國道1號　"
                 "<span style='color:#0072B2'>━━</span> 國道3號<br>"
@@ -863,8 +866,8 @@ def 服務區間距分析地圖():
         更新分析地圖()
         間距圖例 = ipywidgets.HTML(
             value=(
-                "<div style='background:#fffffff5;padding:8px 10px;border-radius:9px;"
-                "box-shadow:0 2px 8px #1233;font:12px/1.45 sans-serif;color:#173451;max-width:230px'>"
+                "<div style='background:#fffffff5;padding:10px 12px;border-radius:10px;"
+                "box-shadow:0 3px 12px #12331a;font:12px/1.55 sans-serif;color:#173451;max-width:230px;border:1px solid #d7e1ea'>"
                 "<b>國道充電站｜主線間距</b><br>"
                 "<span style='color:#128448'>━━</span> 短間距（小於 40 公里）<br>"
                 "<span style='color:#ed870c'>━━</span> 中間距（40 至未滿 60 公里）<br>"
@@ -879,7 +882,7 @@ def 服務區間距分析地圖():
         )
         控制面板 = ipywidgets.VBox(
             [
-                ipywidgets.HTML("<b>距離間距分析篩選</b>"),
+                ipywidgets.HTML("<div style='font-weight:700;color:#173451;margin:0 0 4px'>地圖篩選</div>"),
                 國道選擇器,
                 方向選擇器,
                 顯示城鎮選項,
@@ -887,9 +890,9 @@ def 服務區間距分析地圖():
                 顯示接駁選項,
             ],
             layout=ipywidgets.Layout(
-                width="250px",
-                padding="8px",
-                border="1px solid #aaa",
+                width="260px",
+                padding="10px",
+                border="1px solid #d7e1ea",
                 background_color="white",
             ),
         )
@@ -936,11 +939,31 @@ def Page():
             border-top: 3px solid #16877e !important; min-height: 142px;
             height: 100%; box-sizing: border-box;
         }
+        .v-card.ev-metric-available { border-top-color: #16834a !important; }
+        .v-card.ev-metric-busy { border-top-color: #2878b5 !important; }
+        .v-card.ev-metric-fault { border-top-color: #c94343 !important; }
+        .v-card.ev-metric-unknown { border-top-color: #8793a1 !important; }
         .ev-metric-card h1 {
             color: #173451; font-size: 30px !important; line-height: 1.2 !important;
             min-height: 36px; margin: 8px 0;
         }
         .ev-metric-card p { color: #64748b; }
+        .v-card.ev-status-card { overflow: hidden; }
+        .v-card.ev-status-live { border-left: 5px solid #16834a !important; }
+        .v-card.ev-status-snapshot { border-left: 5px solid #d28a16 !important; }
+        .ev-mode-pill {
+            display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px;
+            border-radius: 999px; font-weight: 700; font-size: 14px; margin: 0 0 12px;
+        }
+        .ev-mode-live { background: #e7f6ee; color: #12663b; }
+        .ev-mode-snapshot { background: #fff4dc; color: #875707; }
+        .ev-status-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 10px; }
+        .ev-status-item { padding: 10px 12px; background: #f5f8fb; border-radius: 9px; }
+        .ev-status-label { display:block; color:#64748b; font-size:12px; margin-bottom:3px; }
+        .ev-status-value { color:#173451; font-size:15px; font-weight:650; overflow-wrap:anywhere; }
+        .ev-section-card details { border: 1px solid #e1e8ef; border-radius: 10px; padding: 10px 14px; }
+        .ev-section-card summary { color:#173451; font-weight:700; cursor:pointer; }
+        .ev-map-help { color:#64748b; font-size:13px; margin:0 0 8px; }
         .ev-section-card { margin: 14px 0 !important; }
         .ev-section-card .v-card-title { color: #173451; font-weight: 700; }
         .v-btn { border-radius: 9px !important; text-transform: none !important; }
@@ -994,28 +1017,57 @@ def Page():
             "<p>查看服務區充電站位置、充電槍狀態與服務區間距</p>"
         ),
     )
-    solara.Select(
-        label="資料模式",
-        value=資料模式,
-        values=["即時模式", "快照模式"],
-        on_value=設定資料模式,
-    )
-    with solara.Card(title="資料狀態", margin=0, classes=["ev-section-card"]):
+    狀態樣式 = "snapshot" if 讀取結果["模式"] == "快照模式" else "live"
+    with solara.Card(
+        title="資料狀態",
+        margin=0,
+        classes=["ev-section-card", "ev-status-card", f"ev-status-{狀態樣式}"],
+    ):
+        solara.Select(
+            label="資料模式",
+            value=資料模式,
+            values=["即時模式", "快照模式"],
+            on_value=設定資料模式,
+        )
         if 讀取結果["模式"] == "快照模式":
-            solara.Markdown(
-                "**資料模式：📦 快照模式｜非即時資料**\n\n"
-                f"### 快照資料時間\n\n"
-                f"# {顯示時間(資料['抓取時間'])}\n\n"
-                f"充電槍即時資料內容最後更新時間：{顯示時間(資料['資料時間'])}。"
-                f"站點基本資料更新時間：{顯示時間(讀取結果['站點資料時間'])}。"
-                f"來源檔案：{資料['檔名']}。"
+            solara.HTML(
+                tag="div",
+                classes=["ev-mode-pill", "ev-mode-snapshot"],
+                unsafe_innerHTML="<span>●</span> 快照模式｜資料可能不是最新",
+            )
+            狀態項目們 = [
+                ("快照擷取時間", 顯示時間(資料["抓取時間"])),
+                ("充電槍資料更新時間", 顯示時間(資料["資料時間"])),
+                ("站點資料更新時間", 顯示時間(讀取結果["站點資料時間"])),
+            ]
+            solara.HTML(
+                tag="div",
+                classes=["ev-status-grid"],
+                unsafe_innerHTML="".join(
+                    f"<div class='ev-status-item'><span class='ev-status-label'>{html.escape(標籤)}</span>"
+                    f"<span class='ev-status-value'>{html.escape(str(值))}</span></div>"
+                    for 標籤, 值 in 狀態項目們
+                ),
             )
         else:
-            solara.Markdown(
-                "**資料模式：🟢 即時模式**\n\n"
-                f"### 本頁資料取得時間\n\n"
-                f"# {顯示時間(資料['抓取時間'])}\n\n"
-                f"資料內容最後更新時間：{顯示時間(資料['資料時間'])}。來源：{資料['檔名']}。"
+            solara.HTML(
+                tag="div",
+                classes=["ev-mode-pill", "ev-mode-live"],
+                unsafe_innerHTML="<span>●</span> 即時模式",
+            )
+            狀態項目們 = [
+                ("本頁資料取得時間", 顯示時間(資料["抓取時間"])),
+                ("充電槍資料更新時間", 顯示時間(資料["資料時間"])),
+                ("資料來源", 資料["檔名"]),
+            ]
+            solara.HTML(
+                tag="div",
+                classes=["ev-status-grid"],
+                unsafe_innerHTML="".join(
+                    f"<div class='ev-status-item'><span class='ev-status-label'>{html.escape(標籤)}</span>"
+                    f"<span class='ev-status-value'>{html.escape(str(值))}</span></div>"
+                    for 標籤, 值 in 狀態項目們
+                ),
             )
     if 讀取結果["錯誤"]:
         solara.Warning(讀取結果["錯誤"])
@@ -1023,24 +1075,20 @@ def Page():
     with solara.ColumnsResponsive(3, medium=3, small=1):
         摘要卡片("充電站", 站點數, "依站點 ID 計算")
         摘要卡片("充電樁", 樁數, "依充電樁 ID 計算")
-        摘要卡片("充電槍", len(表), "快照中的槍數")
+        摘要卡片("充電槍總數", len(表), "依回傳槍況列數計算")
     with solara.ColumnsResponsive(3, medium=3, small=1):
-        摘要卡片("可使用充電槍", 可用數, "目前回報可使用")
-        摘要卡片("使用中／佔用", 使用中數, "目前無法提供使用")
-    solara.Markdown(
-        f"🟢 **可使用 {可用數:,}**　　🔵 **使用中／佔用 {使用中數:,}**　　"
-        f"🔴 **故障 {故障數:,}**　　⚪ **其他／未知 {int((表['狀態'] == '其他／未知').sum()):,}**"
-    )
+        摘要卡片("可使用", 可用數, "目前回報可使用", "available")
+        摘要卡片("使用中／佔用", 使用中數, "目前無法提供使用", "busy")
+        摘要卡片("故障", 故障數, "目前回報故障", "fault")
 
     with solara.Card(
         title="服務區地圖",
-        subtitle="① 選國道與方向　② 點選站點　③ 查看站點資訊與充電槍狀態",
+        subtitle="篩選國道與方向後，點選站點查看充電資訊",
         margin=0,
         classes=["ev-section-card"],
     ):
         solara.Markdown(
-            "國道路線圖資：[內政部國土測繪中心「國道及省道（含快速公路以上等級）道路中線」]"
-            "(https://data.gov.tw/dataset/73232)，依道路編號篩選並標示國1、國3、國5、國6。"
+            "<div class='ev-map-help'>使用地圖左上角選擇國道與方向；點選圓點可查看站名、服務時間與可用槍數。</div>"
         )
         充電站地圖(
             站點表,
@@ -1160,21 +1208,27 @@ def Page():
 
     距離間距分析頁面()
     with solara.Card(title="資料來源與使用說明", margin=0, classes=["ev-section-card"]):
-        solara.Markdown(
-            "**資料來源：**\n\n"
-            "- **充電站與充電槍資料：**[TDX 運輸資料流通服務](https://tdx.transportdata.tw/) 的高速公路充電站基本資料與充電槍狀態 API。\n"
-            "- **服務區地圖國道路線：**[政府資料開放平台「國道及省道（含快速公路以上等級）道路中線」](https://data.gov.tw/dataset/73232)；提供機關：內政部國土測繪中心；政府資料開放授權條款第 1 版。\n"
-            "- **間距分析路網、道路、河川與候選接駁道路：**[Geofabrik Taiwan 的 OpenStreetMap 匯出資料](https://download.geofabrik.de/asia/taiwan.html)，整理為 `mainline_counties.geojson`、`start_to_first.geojson`、`service_area_ramps.geojson` 與 `light_base.json`；"
-            "© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，ODbL。\n"
-            "- **服務區里程：**參考[交通部高速公路局服務區簡介](https://www.freeway.gov.tw/Publish.aspx?cnid=2901&p=507)，整理於 `directional_sites.csv`。\n"
-            "- **縣市界：**[政府資料開放平台「鄉鎮市區界線（TWD97經緯度）」](https://data.gov.tw/dataset/7441)；提供機關：內政部國土測繪中心。\n"
-            "- **地圖背景底圖：**內政部國土測繪中心臺灣通用電子地圖 WMTS。"
-        )
-        solara.Markdown(
-            "**資料判讀：**「可使用」代表資料來源回報該槍可用，實際供電、停車與營運狀況請以現場及業者公告為準。"
-            "快照模式顯示的是快照擷取時的資料，不能視為即時狀態；即時 API 失敗時，頁面會明確提示並改顯示快照資料。"
-        )
-        solara.Markdown(
-            "**使用限制：**即時資料依 TDX 更新頻率與服務狀況提供；若連線或 API 更新失敗，系統會顯示最近一次成功資料或本機快照，並標示資料時間，不能視為目前即時狀態。"
-            "服務區間距地圖的主線距離與分級供空間比較參考，不代表實際行車里程、路況或行車時間。"
+        solara.Details(
+            summary="展開查看資料來源、資料判讀與使用限制",
+            children=[
+                solara.Markdown(
+                    "**資料來源：**\n\n"
+                    "- **充電站與充電槍資料：**[TDX 運輸資料流通服務](https://tdx.transportdata.tw/) 的高速公路充電站基本資料與充電槍狀態 API。\n"
+                    "- **服務區地圖國道路線：**[政府資料開放平台「國道及省道（含快速公路以上等級）道路中線」](https://data.gov.tw/dataset/73232)；提供機關：內政部國土測繪中心；政府資料開放授權條款第 1 版。\n"
+                    "- **間距分析路網、道路、河川與候選接駁道路：**[Geofabrik Taiwan 的 OpenStreetMap 匯出資料](https://download.geofabrik.de/asia/taiwan.html)，整理為 `mainline_counties.geojson`、`start_to_first.geojson`、`service_area_ramps.geojson` 與 `light_base.json`；"
+                    "© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，ODbL。\n"
+                    "- **服務區里程：**參考[交通部高速公路局服務區簡介](https://www.freeway.gov.tw/Publish.aspx?cnid=2901&p=507)，整理於 `directional_sites.csv`。\n"
+                    "- **縣市界：**[政府資料開放平台「鄉鎮市區界線（TWD97經緯度）」](https://data.gov.tw/dataset/7441)；提供機關：內政部國土測繪中心。\n"
+                    "- **地圖背景底圖：**內政部國土測繪中心臺灣通用電子地圖 WMTS。"
+                ),
+                solara.Markdown(
+                    "**資料判讀：**「可使用」代表資料來源回報該槍可用，實際供電、停車與營運狀況請以現場及業者公告為準。"
+                    "快照模式顯示的是快照擷取時的資料，不能視為即時狀態；即時 API 失敗時，頁面會明確提示並改顯示快照資料。"
+                ),
+                solara.Markdown(
+                    "**使用限制：**即時資料依 TDX 更新頻率與服務狀況提供；若連線或 API 更新失敗，系統會顯示最近一次成功資料或本機快照，並標示資料時間，不能視為目前即時狀態。"
+                    "服務區間距地圖的主線距離與分級供空間比較參考，不代表實際行車里程、路況或行車時間。"
+                ),
+            ],
+            expand=False,
         )
