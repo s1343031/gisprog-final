@@ -224,6 +224,20 @@ def 安全讀取最新快照(要求即時資料=False):
             return 讀取本機快照資料(
                 "伺服器未以 TDX_MODE=live 啟動，無法呼叫即時 API。提醒：此為快照模式，非即時模式。"
             )
+        最近成功資料 = 資料來源.取得最近成功的高速公路充電資料()
+        if 最近成功資料 is not None:
+            槍況原始資料 = dict(最近成功資料["槍況資料"])
+            槍況原始資料["抓取時間"] = 最近成功資料["抓取時間"]
+            return {
+                "資料": 讀取最新快照(
+                    槍況原始資料,
+                    檔名="TDX 最近成功資料",
+                ),
+                "站點": 讀取站點基本資料(最近成功資料["站點資料"]),
+                "模式": "快照模式",
+                "站點資料時間": 最近成功資料.get("站點抓取時間"),
+                "錯誤": None,
+            }
         return 讀取本機快照資料()
     except Exception as 錯誤:
         return {"資料": None, "站點": None, "模式": "快照模式", "站點資料時間": None, "錯誤": str(錯誤)}
@@ -1001,7 +1015,6 @@ def Page():
                 "**資料模式：🟢 即時模式**\n\n"
                 f"### 本頁資料取得時間\n\n"
                 f"# {顯示時間(資料['抓取時間'])}\n\n"
-                f"以上時間為這份資料被擷取的時間（臺灣時間）。"
                 f"資料內容最後更新時間：{顯示時間(資料['資料時間'])}。來源：{資料['檔名']}。"
             )
     if 讀取結果["錯誤"]:
@@ -1027,8 +1040,7 @@ def Page():
     ):
         solara.Markdown(
             "國道路線圖資：[內政部國土測繪中心「國道及省道（含快速公路以上等級）道路中線」]"
-            "(https://data.gov.tw/dataset/73232)，依道路編號篩選並標示國1、國3、國5、國6。\n\n"
-            "授權：政府資料開放授權條款第1版。"
+            "(https://data.gov.tw/dataset/73232)，依道路編號篩選並標示國1、國3、國5、國6。"
         )
         充電站地圖(
             站點表,
@@ -1142,14 +1154,21 @@ def Page():
             }
             顯示表["狀態"] = 顯示表["狀態"].map(狀態標示).fillna("⚪ 其他／未知")
             顯示表["槍況更新時間"] = 顯示表["槍況更新時間"].map(顯示時間)
-            顯示表 = 顯示表.sort_values(["充電站 ID", "充電樁 ID", "充電槍 ID"])
-            solara.DataFrame(顯示表.reset_index(drop=True), items_per_page=20)
+            顯示表 = 顯示表.sort_values(["充電站 ID", "充電樁 ID", "充電槍 ID"]).reset_index(drop=True)
+            顯示表.index = range(1, len(顯示表) + 1)
+            solara.DataFrame(顯示表, items_per_page=20)
 
     距離間距分析頁面()
     with solara.Card(title="資料來源與使用說明", margin=0, classes=["ev-section-card"]):
         solara.Markdown(
-            "**資料來源：**[TDX 運輸資料流通服務](https://tdx.transportdata.tw/) 的高速公路充電槍即時狀態與充電站基本資料；"
-            "國道路線圖資來源與授權請參閱服務區地圖上方說明。"
+            "**資料來源：**\n\n"
+            "- **充電站與充電槍資料：**[TDX 運輸資料流通服務](https://tdx.transportdata.tw/) 的高速公路充電站基本資料與充電槍狀態 API。\n"
+            "- **服務區地圖國道路線：**[政府資料開放平台「國道及省道（含快速公路以上等級）道路中線」](https://data.gov.tw/dataset/73232)；提供機關：內政部國土測繪中心；政府資料開放授權條款第 1 版。\n"
+            "- **間距分析路網、道路、河川與候選接駁道路：**[Geofabrik Taiwan 的 OpenStreetMap 匯出資料](https://download.geofabrik.de/asia/taiwan.html)，整理為 `mainline_counties.geojson`、`start_to_first.geojson`、`service_area_ramps.geojson` 與 `light_base.json`；"
+            "© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，ODbL。\n"
+            "- **服務區里程：**參考[交通部高速公路局服務區簡介](https://www.freeway.gov.tw/Publish.aspx?cnid=2901&p=507)，整理於 `directional_sites.csv`。\n"
+            "- **縣市界：**[政府資料開放平台「鄉鎮市區界線（TWD97經緯度）」](https://data.gov.tw/dataset/7441)；提供機關：內政部國土測繪中心。\n"
+            "- **地圖背景底圖：**內政部國土測繪中心臺灣通用電子地圖 WMTS。"
         )
         solara.Markdown(
             "**資料判讀：**「可使用」代表資料來源回報該槍可用，實際供電、停車與營運狀況請以現場及業者公告為準。"
